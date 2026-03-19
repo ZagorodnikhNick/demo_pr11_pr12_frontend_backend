@@ -50,7 +50,7 @@ const router = express.Router();
  * - В реальных проектах вместо users[] будет БД (Postgres, Mongo, SQLite) или файл.
  * - В users[] мы НЕ храним пароль, только bcrypt-хеш (passwordHash).
  */
-const users = [];
+const { users } = require("../store/usersStore");
 
 /**
  * Практика 9: хранилище refresh-токенов в памяти процесса (учебный вариант).
@@ -76,8 +76,7 @@ const refreshTokens = new Set();
  *   чтобы нельзя было использовать refresh как access (и наоборот).
  */
 function generateAccessToken(user) {
-  return jwt.sign(
-    { sub: user.id, email: user.email },
+  return jwt.sign({ sub: user.id, email: user.email, role: user.role }, // <-- роль в accessToken
     JWT_SECRET,
     { expiresIn: ACCESS_EXPIRES_IN }
   );
@@ -86,8 +85,7 @@ function generateAccessToken(user) {
 //const ACCESS_EXPIRES_IN = process.env.ACCESS_EXPIRES_IN || "15m";
 
 function generateRefreshToken(user) {
-  return jwt.sign(
-    { sub: user.id, email: user.email },
+  return jwt.sign({ sub: user.id, email: user.email, role: user.role },
     REFRESH_SECRET,
     { expiresIn: REFRESH_EXPIRES_IN }
   );
@@ -176,7 +174,9 @@ router.post("/register", async (req, res) => {
     email: normalizedEmail,
     first_name: String(first_name),
     last_name: String(last_name),
-    passwordHash, // ВАЖНО: храним только хеш, не пароль
+    passwordHash,
+    role: users.length === 0 ? "admin" : "user", // роль (Практика 11): первый пользователь становится admin
+    // ВАЖНО: храним только хеш, не пароль
   };
 
   // 6) Сохраняем в "учебное хранилище" (память)
@@ -413,6 +413,7 @@ router.get("/me", authMiddleware, (req, res) => {
     email: user.email,
     first_name: user.first_name,
     last_name: user.last_name,
+    role: user.role,
   });
 });
 

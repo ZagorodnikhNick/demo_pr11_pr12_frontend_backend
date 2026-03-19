@@ -113,6 +113,7 @@ app.get("/", (req, res) => {
  */
 app.use("/api/auth", authRouter);
 app.use("/api/products", productsRouter);
+app.use("/api/admin", adminRouter);
 
 // Error handler: если в async-роуте случилась ошибка — вернём 500, а не “упадём”
 app.use((err, req, res, next) => {

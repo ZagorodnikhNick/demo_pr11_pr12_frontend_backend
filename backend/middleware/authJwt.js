@@ -96,8 +96,34 @@ function authMiddleware(req, res, next) {
   }
 }
 
+/**
+ * requireRole(role) — middleware для ролевой модели (Практика 11).
+ *
+ * Как работает:
+ * - authMiddleware уже положил payload accessToken в req.user
+ * - в payload мы кладём role (см. generateAccessToken в routes/auth.js)
+ * - requireRole("admin") пропускает только тех, у кого req.user.role === "admin"
+ *
+ * Важно (учебное ограничение):
+ * - если роль пользователя поменять на сервере, старый accessToken всё равно содержит старую роль
+ *   → новую роль пользователь увидит после login/refresh (будет выдан новый токен).
+ */
+function requireRole(requiredRole) {
+  return (req, res, next) => {
+    const actualRole = req.user?.role;
+    if (actualRole !== requiredRole) {
+      return res.status(403).json({
+        error: "forbidden",
+        message: `Доступ запрещён. Нужна роль: ${requiredRole}`,
+      });
+    }
+    next();
+  };
+}
+
 module.exports = {
   authMiddleware,
+  requireRole,
   JWT_SECRET,
   REFRESH_SECRET,
   ACCESS_EXPIRES_IN,

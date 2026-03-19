@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createProduct, deleteProduct, getProducts, updateProduct } from "./api/productsApi";
 import { getAccessToken, clearTokens } from "./api/apiClient";
 import { getMe, loginUser, registerUser } from "./api/authApi";
+import { getUsers, setUserRole } from "./api/adminApi";
 
 /**
  * App.jsx — демо-панель для практик 9–10.
@@ -32,6 +33,7 @@ export default function App() {
 
   // accessToken лежит в localStorage (см. apiClient.js)
   const isAuthed = Boolean(getAccessToken());
+  const isAdmin = me?.role === "admin";
 
   /**
    * loadMe — проверочный защищённый запрос:
@@ -48,6 +50,9 @@ export default function App() {
   try {
     const data = await getMe();
     setMe(data);
+      if (data?.role === "admin") {
+        await loadUsers();
+      }
   } catch {
     clearTokens();
     setMe(null);
@@ -93,6 +98,8 @@ export default function App() {
     try {
       await loginUser({ email: email.trim(), password });
       await loadMe();
+      // Если вошёл admin — подгрузим список пользователей
+      await loadUsers();
     } catch (e2) {
       setAuthError(String(e2?.response?.data?.message || e2?.message || e2));
     } finally {
@@ -111,7 +118,27 @@ export default function App() {
     setMode("login");
   }
 
-  // --- PRODUCTS state ---
+  
+// --- ADMIN state (Практика 11) ---
+const [usersList, setUsersList] = useState([]);
+const [roleError, setRoleError] = useState("");
+const [roleLoading, setRoleLoading] = useState(false);
+
+async function loadUsers() {
+  if (!isAdmin) return;
+  setRoleError("");
+  setRoleLoading(true);
+  try {
+    const list = await getUsers();
+    setUsersList(list);
+  } catch (e) {
+    setRoleError(String(e?.response?.data?.message || e?.message || e));
+  } finally {
+    setRoleLoading(false);
+  }
+}
+
+// --- PRODUCTS state ---
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -152,6 +179,10 @@ export default function App() {
   async function onAdd(e) {
     e.preventDefault();
     if (!canSubmit) return;
+    if (!isAdmin) {
+      setError("Только admin может создавать товары (Практика 11).");
+      return;
+    }
 
     setError("");
     try {
@@ -468,7 +499,7 @@ export default function App() {
                 type="number"
                 style={{ ...s.input, width: 140 }}
               />
-              <button disabled={!canSubmit} style={s.btn("primary", !canSubmit)}>
+              <button disabled={!canSubmit || !isAdmin} style={s.btn("primary", !canSubmit)}>
                 Создать
               </button>
             </form>
@@ -494,10 +525,10 @@ export default function App() {
                   </div>
 
                   <div style={s.itemActions}>
-                    <button onClick={() => onPricePlus(p.id, p.price)} style={s.btn("secondary")} disabled={!me}>
+                    <button onClick={() => onPricePlus(p.id, p.price)} style={s.btn("secondary")} disabled={!isAdmin}>
                       +10 ₽ (PUT)
                     </button>
-                    <button onClick={() => onDelete(p.id)} style={s.btn("danger")} disabled={!me}>
+                    <button onClick={() => onDelete(p.id)} style={s.btn("danger")} disabled={!isAdmin}>
                       Удалить
                     </button>
                   </div>

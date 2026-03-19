@@ -1,14 +1,27 @@
-# Starter: Практики 7–10 — Аутентификация + Refresh-токены + хранение токенов на фронте
+# Starter: Практики 11–12 — Ролевая модель (RBAC) + контрольная
 
-Этот репозиторий — **учебная заготовка** (не готовое решение) для практик 7–10:
+Этот репозиторий — **учебная заготовка** (не готовое решение).
 
-- **Практики 7–8:** регистрация/вход, `bcrypt`, `JWT`, защищённые маршруты
-- **Практика 9:** `refreshToken`, маршрут `POST /api/auth/refresh`, обновление пары токенов
-- **Практика 10:** фронтенд (React) + хранение токенов на клиенте + `axios interceptors`  
-  (автоподстановка токена и авто-refresh при 401)
+## Контекст (на базе ПР7–10)
 
-Важно: **CRUD товаров не является целью практик 9–10. Вы это должны были уже реализовать на практиках ранее**  
-Товары используются как “защищённый ресурс” для проверки JWT и refresh-механизма.
+- ПР7–8: регистрация/вход, bcrypt, JWT, защищённые маршруты
+- ПР9: refresh-токены + `/api/auth/refresh`
+- ПР10: фронтенд + хранение токенов + авто-refresh при 401 (axios interceptors)
+
+## Что добавлено в ПР11
+
+- **Роли:** `admin` и `user`
+- **RBAC middleware:** `requireRole("admin")`
+- **Admin API:**
+  - `GET /api/admin/users`
+  - `PATCH /api/admin/users/:id/role`
+- **Товары:**
+  - просмотр доступен user/admin
+  - изменения доступны только admin
+
+## ПР12
+
+Контрольная демонстрация: RBAC + refresh‑механика (см. `docs/student-handout.md`).
 
 ---
 
@@ -20,82 +33,50 @@
 cd backend
 npm i
 npm run dev
+```
 
-	•	API: http://localhost:3000
-	•	Swagger UI: http://localhost:3000/api-docs
+- API: http://localhost:3000
+- Swagger UI: http://localhost:3000/api-docs
 
-Frontend (React, Vite)
+### Frontend
 
+```bash
 cd frontend
 npm i
 npm run dev
-
-	•	Frontend: http://localhost:3001
-
-⸻
-
-Что внутри (структура)
-
-Backend
-	•	backend/app.js — точка входа, CORS, Swagger, роуты
-	•	backend/middleware/authJwt.js — проверка Authorization: Bearer <accessToken> + константы TTL/секреты (учебные)
-	•	backend/routes/auth.js — register, login (возвращает accessToken + refreshToken), refresh, me
-	•	backend/routes/products.js — маршруты товаров (часть защищена authMiddleware)
-	•	backend/store/productsStore.js — хранение товаров в JSON (backend/data/products.json)
-	•	backend/data/products.seed.json — стартовые данные (seed)
-
-Frontend
-	•	frontend/src/api/apiClient.js — axios instance + interceptors
-	•	request: подстановка Authorization
-	•	response: при 401 → refresh → повтор исходного запроса
-	•	frontend/src/api/authApi.js — register/login/me (токены хранятся в localStorage)
-	•	frontend/src/api/productsApi.js — запросы к товарам (используются для проверки защищённых маршрутов)
-	•	frontend/src/App.jsx — простой UI: login/register + кнопка проверки защищённого запроса / список товаров (минимально)
-
-Docs
-	•	docs/student-handout.md — методички + пояснения по реализации учебной заготовки и TODO студентам (практики 9–10)
-
-⸻
-
-Важные примечания (учебные упрощения)
-	1.	Пользователи в учебной версии хранятся в памяти процесса (users[]):
-
-	•	при перезапуске backend пользователи “пропадают”
-
-	2.	Товары хранятся в JSON:
-
-	•	backend/data/products.json — рабочий файл (обычно в .gitignore)
-	•	если файла нет — он создаётся из backend/data/products.seed.json
-
-⸻
-
-Проверка API
-	•	Swagger UI: http://localhost:3000/api-docs
-	•	backend/api.http (VS Code + REST Client)
-	•	Postman/Insomnia
-
-⸻
-
-TODO студентам (что обязательно к сдаче по 9–10)
-
-Практика 9 (refresh)
-	•	POST /api/auth/login возвращает два токена: accessToken, refreshToken
-	•	POST /api/auth/refresh возвращает новую пару токенов
-	•	refresh-токен читается из заголовка и/или тела запроса (как договорено в группе)
-	•	тестирование через Swagger/Postman
-
-Практика 10 (клиент)
-	•	login/register UI
-	•	хранение accessToken и refreshToken в localStorage
-	•	axios interceptor:
-	•	подставляет Authorization: Bearer <accessToken>
-	•	при 401 делает refresh и повторяет исходный запрос
-	•	проверка на защите:
-	•	подменить accessToken на мусор → увидеть 401 → авто-refresh → повтор → 200
-
-Практика 10 (дополнительно)
-	•	в рамках дополнительного (не основного) задания можете реализовать хранение <accessToken> в HttpOnly куках
-
-⸻
-
 ```
+
+- Frontend: http://localhost:3001
+
+---
+
+## Структура
+
+Backend:
+
+- `backend/app.js` — точка входа, Swagger, роуты
+- `backend/middleware/authJwt.js` — `authMiddleware` + `requireRole`
+- `backend/routes/auth.js` — register/login/refresh/me (в токены кладётся `role`)
+- `backend/routes/admin.js` — admin‑эндпоинты (RBAC)
+- `backend/routes/products.js` — товары (просмотр: user/admin, изменение: admin)
+- `backend/store/usersStore.js` — users[] в памяти (учебно)
+- `backend/store/productsStore.js` — товары в JSON (не тема ПР11, осталось из прошлых практик)
+
+Frontend:
+
+- `frontend/src/api/apiClient.js` — axios + interceptors (auto refresh)
+- `frontend/src/api/authApi.js` — login/register/me
+- `frontend/src/api/adminApi.js` — список пользователей + смена роли
+- `frontend/src/App.jsx` — demo‑панель (логин + товары + admin)
+
+Docs:
+
+- `docs/student-handout.md` — методичка по работе с репозиторием по ПР11–12
+
+---
+
+## Важно (учебные ограничения)
+
+- Пользователи хранятся в памяти (`users[]`) → после перезапуска бэка всё очищается.
+- Refresh‑токены тоже в памяти (`Set`) → после перезапуска refresh станет недействительным.
+- Роль хранится в токене → после смены роли лучше перелогиниться/refresh.
